@@ -74,3 +74,6 @@ testplan-*.*
 
 meshpoint.code-workspace
 upstream-sync.sh
+
+# Local security review material (never commit)
+security advisor/
