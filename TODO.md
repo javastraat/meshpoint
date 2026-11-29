@@ -4,10 +4,11 @@ Keeps track of what KMX (upstream, `KMX415/meshpoint`) has that our fork (`javas
 Earlier rounds (up to 2026-08-13): [memory/upstream_sync_todo.md](memory/upstream_sync_todo.md).
 
 Checked: **2026-11-26** against `upstream/main` at `4e78804d` (v0.8.0 release prep) and their other branches
-(`feat/v0.8.1` is one commit ahead of main: item 48).
+(`feat/v0.8.1` is one commit ahead of main: item 48). **Rechecked 2026-11-29:** `upstream/main` unchanged; new work on
+their branches only: `feat/v0.8.1` (18 traceroute commits, item 52) and `feat/164-rf-mapping` (2 commits, item 53).
 
-**Status 28-11:** done 1-10, 12-15, 17-30, 32-36, 37c, 37e, 37g, 40-51 (44 of the 50, plus 51, 37c, 37e and 37g). Open: 11, 16, 31, 38, 39,
-41a (Pi test waits for an RTL-SDR dongle), the rechecks marked "Recheck later", then the
+**Status 29-11:** done 1-10, 12-15, 17-30, 32-36, 37c, 37e, 37g, 40-51 (44 of the 50, plus 51, 37c, 37e and 37g). Open: 11, 16, 31, 38, 39,
+41a (Pi test waits for an RTL-SDR dongle), 52, 53 (branch only), the rechecks marked "Recheck later", then the
 0.8.2 bump.
 
 **Decision 26-11 (Einstein): we want everything they have.** Nothing is "skip" or "decide first" any more, unless it
@@ -565,6 +566,35 @@ Size = lines upstream changed (code + tests). Work on a branch `upstream-sync`.
         library's `create_serial()` does. Test `tests/test_meshcore_radio_set_timing.py` (3 fail on the old code; only
         order and pauses, the board itself is the Pi test). Pi test 27-11 on rakv21: SF7/CR5 verified, back to SF8/CR8
         verified, companion reconnected both times.
+
+### L. Found on 29-11 on their branches (not in their main yet)
+
+Both were pushed on 28-11, after the full compare. KMX may still change them before merging into main: before porting,
+`git fetch upstream` and diff the branch again, and port what the branch holds then.
+
+- [ ] **52. Native Meshtastic traceroute from the dashboard** (M, ~580 lines net in 15 files, 18 commits on
+      `feat/v0.8.1`: `37bc4f5e` .. `8403f022`, merged there as #170). Their commits overwrite each other (two "Wire
+      traceroute action" and two "Compact wrapping" commits), so port from the end state:
+      `git diff c2e6c495 upstream/feat/v0.8.1`, not commit by commit.
+      What it adds: a Traceroute action on the node card and in the node drawer; the outgoing request
+      (`src/transmit/meshtastic_builder.py`, `tx_service.py`) and an authenticated TX endpoint
+      (`src/api/routes/messages.py`); replies logged without answering them (`meshtastic_inbound_handler.py`,
+      `portnum_handlers.py`); forward and return path with SNR per hop in the packet detail
+      (`frontend/js/packet_detail_modal.js`); decoding of missing return-hop IDs; a traceroute history per node
+      including transit hops (`src/storage/packet_repository.py`, paginated API in `src/api/routes/packets.py`, expandable
+      in `node_drawer.js`, names resolved). Fix inside it: a traceroute reply starts with an empty return path
+      (`37bc4f5e`). Tests: `tests/test_rf_traceroute.py`, `tests/frontend/rf_traceroute.test.cjs` (ours are
+      `tests/*.test.js`: port into that shape).
+      Pi: COTX, traceroute a Meshtastic node in range from its node card; the reply shows forward and return path with
+      SNR; it appears in the node's history; our gateway doesn't answer traceroute replies itself.
+- [ ] **53. Explicit RF chain mapping on the concentrator** (S-M, ~180 lines in 5 files, 2 commits on
+      `feat/164-rf-mapping`: `d6fdc815`, `b04c7474`, upstream issue #164). Radio item: one per session, Pi test after.
+      Honours explicit RF chain assignments for passive channels, validates RX mappings and keeps the IF channel the
+      packet came in on (`src/hal/concentrator_config.py`, `src/hal/sx1302_wrapper.py`,
+      `src/capture/concentrator_source.py`, `src/models/packet.py`; test `tests/test_rf_mapping.py`, 134 lines).
+      Compare with our concentrator config first (our COTX channel plan).
+      Pi: COTX, restart: same channel plan as before when no explicit mapping is set; packets keep arriving on every
+      channel; a deliberately invalid mapping is refused with a clear message instead of starting wrong.
 
 ### Last step (when everything above is done)
 
