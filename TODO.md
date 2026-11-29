@@ -7,8 +7,8 @@ Checked: **2026-11-26** against `upstream/main` at `4e78804d` (v0.8.0 release pr
 (`feat/v0.8.1` is one commit ahead of main: item 48). **Rechecked 2026-11-29:** `upstream/main` unchanged; new work on
 their branches only: `feat/v0.8.1` (18 traceroute commits, item 52) and `feat/164-rf-mapping` (2 commits, item 53).
 
-**Status 29-11:** done 1-10, 12-15, 17-30, 32-36, 37c, 37e, 37g, 40-51 (44 of the 50, plus 51, 37c, 37e and 37g). Open: 11, 16, 31, 38, 39,
-41a (Pi test waits for an RTL-SDR dongle), 52, 53 (branch only), the rechecks marked "Recheck later", then the
+**Status 29-11:** done 1-10, 12-15, 17-30, 32-36, 37c, 37e, 37g, 40-52 (44 of the 50, plus 51, 52, 37c, 37e and 37g). Open: 11, 16, 31, 38, 39,
+41a (Pi test waits for an RTL-SDR dongle), 53 (branch only), the rechecks marked "Recheck later", then the
 0.8.2 bump.
 
 **Decision 26-11 (Einstein): we want everything they have.** Nothing is "skip" or "decide first" any more, unless it
@@ -572,7 +572,7 @@ Size = lines upstream changed (code + tests). Work on a branch `upstream-sync`.
 Both were pushed on 28-11, after the full compare. KMX may still change them before merging into main: before porting,
 `git fetch upstream` and diff the branch again, and port what the branch holds then.
 
-- [ ] **52. Native Meshtastic traceroute from the dashboard** (M, ~580 lines net in 15 files, 18 commits on
+- [x] **52. Native Meshtastic traceroute from the dashboard** (M, ~580 lines net in 15 files, 18 commits on
       `feat/v0.8.1`: `37bc4f5e` .. `8403f022`, merged there as #170). Their commits overwrite each other (two "Wire
       traceroute action" and two "Compact wrapping" commits), so port from the end state:
       `git diff c2e6c495 upstream/feat/v0.8.1`, not commit by commit.
@@ -591,7 +591,13 @@ Both were pushed on 28-11, after the full compare. KMX may still change them bef
         theme classes instead of fixed colours, no button for viewers (`meshpointReadOnly`), names via
         `NodeCards._traceOptions()`. Tests `tests/test_rf_traceroute.py` (unittest, 13 + subtests; the two bug tests fail
         on the old code), `tests/frontend_rf_traceroute.test.js` (5), `test_meshtastic_mesh_participant` updated (empty
-        return path). Pi test still to do.
+        return path). 29-11 also: centred dialog (`margin: auto` against the global reset), nodes on one route that share
+        a short name get their last 4 hex digits ("EMC2 269d"); Settings -> Updates live output as a dark terminal.
+        Pi test 29-11 on the COTX: unit tests OK; button on cards and drawer, not on our own node; traceroute to RakV21
+        and to Sensecap M1 answered in 1.5 s, Route view with SNR both ways, drawer history; light mode OK. RakV21 (old
+        code) still reported the requester in route_back (three boxes back); the Sensecap M1 on the new code: two.
+  - [ ] **Recheck later:** someone traceroutes the COTX from the Meshtastic app: one "Traceroute reply TX OK" per
+        request in the log and no reply to a reply; the app shows the COTX once on the way back.
 - [ ] **53. Explicit RF chain mapping on the concentrator** (S-M, ~180 lines in 5 files, 2 commits on
       `feat/164-rf-mapping`: `d6fdc815`, `b04c7474`, upstream issue #164). Radio item: one per session, Pi test after.
       Honours explicit RF chain assignments for passive channels, validates RX mappings and keeps the IF channel the
