@@ -125,10 +125,12 @@ class UpdateProgressView {
         const pre = this.root?.querySelector('[data-update-terminal-body]');
         if (!pre || !text) return;
         const prefix = kind === 'cmd' ? '' : kind === 'info' ? '# ' : kind === 'err' ? '! ' : '';
-        const line = `${prefix}${text}`;
-        pre.textContent = pre.textContent
-            ? `${pre.textContent}\n${line}`
-            : line;
+        // One element per line, classed by kind, so commands, notes and
+        // errors can be told apart in the terminal box (settings.css).
+        const line = document.createElement('span');
+        line.className = `update-progress__line update-progress__line--${kind}`;
+        line.textContent = `${prefix}${text}`;
+        pre.appendChild(line);
         pre.scrollTop = pre.scrollHeight;
     }
 

@@ -681,12 +681,18 @@ select.update-field__input option:checked {
     font-family: 'JetBrains Mono', monospace;
 }
 
+/* A real terminal window in both themes: always dark with light text. It was
+   var(--scrim) (the dimming colour behind popups), a dull grey wash with
+   dark grey text in light mode. */
 .update-progress__terminal {
     margin-top: 14px;
-    border: 1px solid var(--hairline);
+    border: 1px solid #233049;
     border-radius: 10px;
-    background: var(--scrim);
+    background: #0b111c;
+    color: #e2e8f0;
     overflow: hidden;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    scrollbar-width: thin;
 }
 
 .update-progress__terminal-label {
@@ -695,8 +701,8 @@ select.update-field__input option:checked {
     font-size: 11px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--text-muted);
-    border-bottom: 1px solid var(--hairline);
+    color: #8291a3;
+    border-bottom: 1px solid #233049;
     font-family: 'JetBrains Mono', monospace;
 }
 
@@ -708,9 +714,25 @@ select.update-field__input option:checked {
     font-family: 'JetBrains Mono', monospace;
     font-size: 11px;
     line-height: 1.45;
-    color: var(--text-primary);
+    color: #cbd5e1;
     white-space: pre-wrap;
     word-break: break-word;
+}
+
+.update-progress__line {
+    display: block;
+}
+
+.update-progress__line--cmd {
+    color: #ffffff;
+}
+
+.update-progress__line--info {
+    color: #8291a3;
+}
+
+.update-progress__line--err {
+    color: #f87171;
 }
 
 .update-log {
