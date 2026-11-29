@@ -132,3 +132,18 @@ test('route rendering keeps the return order, marks unknown SNR and uses theme c
     // No fixed colours (light mode): everything comes from the stylesheet.
     for (const r of rows) assert.doesNotMatch(r.html || '', /#[0-9a-f]{6}/i);
 });
+
+test('nodes that share a short name get their last 4 hex digits on the route', () => {
+    const context = vm.createContext({ window: {} });
+    vm.runInContext(read('frontend/js/packet_detail_modal.js') + '\nthis.Modal = PacketDetailModal;', context);
+    const modal = Object.create(context.Modal.prototype);
+    modal._esc = (value) => String(value);
+    const short = { a812269d: 'EMC2', '42e0768f': 'EMC2', '11111111': 'ALAB' };
+    const rows = modal._traceRows({
+        ...reply, source_id: '42e0768f', destination_id: 'a812269d',
+        decoded_payload: { request_id: 171, route: ['11111111'], route_back: [], snr_towards: [], snr_back: [] },
+    }, { shortNodeId: (id) => short[id] });
+    assert.match(rows[0].html, />EMC2 269d</);
+    assert.match(rows[0].html, />EMC2 768f</);
+    assert.match(rows[0].html, />ALAB</);   // unique: stays as it is
+});

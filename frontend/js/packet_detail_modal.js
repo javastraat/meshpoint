@@ -149,10 +149,25 @@ class PacketDetailModal {
         const route = Array.isArray(p.route) ? p.route : [];
         const back = Array.isArray(p.route_back) ? p.route_back : [];
         const rows = [];
+        // Box labels: the short name, but when two different nodes on this
+        // route share one (all of an owner's Meshpoints are often "EMC2"),
+        // add the last 4 hex digits so they can be told apart.
+        const short = n => opts.shortNodeId?.(id(n)) || id(n).slice(-4);
+        const owners = new Map();
+        for (const n of [packet.source_id, packet.destination_id, ...route, ...back]) {
+            if (n == null || id(n) === 'ffffffff') continue;
+            if (!owners.has(short(n))) owners.set(short(n), new Set());
+            owners.get(short(n)).add(id(n));
+        }
+        const boxLabel = n => {
+            if (id(n) === 'ffffffff') return 'Unknown';
+            const s = short(n);
+            return owners.get(s)?.size > 1 && s !== id(n).slice(-4) ? s + ' ' + id(n).slice(-4) : s;
+        };
         const render = (label, nodes, snrs, reverse) => {
             const parts = [];
             const box = n => `<span class="pdm-trace__node" title="${this._esc(fmt(n) + ' \u00B7 !' + id(n))}">${
-                this._esc(id(n) === 'ffffffff' ? 'Unknown' : (opts.shortNodeId?.(id(n)) || id(n).slice(-4)))}</span>`;
+                this._esc(boxLabel(n))}</span>`;
             const link = v => {
                 const known = Number.isFinite(v) && v !== -128;
                 const db = known ? v / 4 : null;
