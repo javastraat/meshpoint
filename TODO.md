@@ -7,8 +7,8 @@ Checked: **2026-11-26** against `upstream/main` at `4e78804d` (v0.8.0 release pr
 (`feat/v0.8.1` is one commit ahead of main: item 48). **Rechecked 2026-11-29:** `upstream/main` unchanged; new work on
 their branches only: `feat/v0.8.1` (18 traceroute commits, item 52) and `feat/164-rf-mapping` (2 commits, item 53).
 
-**Status 29-11:** done 1-10, 12-15, 17-30, 32-36, 37c, 37e, 37g, 40-52 (44 of the 50, plus 51, 52, 37c, 37e and 37g). Open: 11, 16, 31, 38, 39,
-41a (Pi test waits for an RTL-SDR dongle), 53 (branch only), the rechecks marked "Recheck later", then the
+**Status 29-11:** done 1-10, 12-15, 17-30, 32-36, 37c, 37e, 37g, 40-53 (44 of the 50, plus 51-53, 37c, 37e and 37g). Open: 11, 16, 31, 38, 39,
+41a (Pi test waits for an RTL-SDR dongle), the rechecks marked "Recheck later", then the
 0.8.2 bump.
 
 **Decision 26-11 (Einstein): we want everything they have.** Nothing is "skip" or "decide first" any more, unless it
@@ -598,7 +598,7 @@ Both were pushed on 28-11, after the full compare. KMX may still change them bef
         code) still reported the requester in route_back (three boxes back); the Sensecap M1 on the new code: two.
   - [ ] **Recheck later:** someone traceroutes the COTX from the Meshtastic app: one "Traceroute reply TX OK" per
         request in the log and no reply to a reply; the app shows the COTX once on the way back.
-- [ ] **53. Explicit RF chain mapping on the concentrator** (S-M, ~180 lines in 5 files, 2 commits on
+- [x] **53. Explicit RF chain mapping on the concentrator** (S-M, ~180 lines in 5 files, 2 commits on
       `feat/164-rf-mapping`: `d6fdc815`, `b04c7474`, upstream issue #164). Radio item: one per session, Pi test after.
       Honours explicit RF chain assignments for passive channels, validates RX mappings and keeps the IF channel the
       packet came in on (`src/hal/concentrator_config.py`, `src/hal/sx1302_wrapper.py`,
@@ -610,7 +610,10 @@ Both were pushed on 28-11, after the full compare. KMX may still change them bef
         `configure()` and `_configure_if_channels()`), `RX IF…` log lines, `if_chain` on `ConcentratorPacket` and
         `RawCapture`. Difference: an unpinned IF8 keeps our frequency rule (upstream: always RF chain 0). No config option
         sets `rf_chain` (none upstream either). Test `tests/test_rf_mapping.py` (10 + subtests; region presets and
-        `from_radio_config` plans map exactly as before). Pi test still to do.
+        `from_radio_config` plans map exactly as before). Pi test 29-11: COTX log `RX IF0-4` 867.9-868.7 MHz RF0, `IF5`
+        869.525 BW125 RF1, `IF8` 869.525 BW250 RF1 (unchanged; upstream's default RF0 for IF8 would have put it 1.225 MHz
+        off RF0's centre, outside its 800 kHz: no Meshtastic); after the restart Meshtastic (-19 dBm up to 3 hops) and
+        LocalMesh keep arriving on the COTX and the Sensecap.
 
 ### Last step (when everything above is done)
 
