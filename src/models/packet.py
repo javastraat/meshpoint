@@ -109,6 +109,10 @@ class RawCapture:
     # with no ciphertext to decrypt -- the decoder uses this instead of
     # running its own crypto_service pass.
     pre_decoded: Optional[dict] = None
+    # The concentrator IF channel the packet came in on (TODO 53, upstream
+    # #164); -1 = unknown or not a concentrator. Local receive provenance
+    # only, not a Meshtastic channel index.
+    if_chain: int = -1
 
 
 @dataclass

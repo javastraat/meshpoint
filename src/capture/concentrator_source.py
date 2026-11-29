@@ -149,6 +149,8 @@ class ConcentratorCaptureSource(CaptureSource):
         )
 
     async def start(self) -> None:
+        # A bad explicit RF chain stops here, before the HAL is loaded or reset.
+        self._channel_plan.validate_rf_mapping()
         self._wrapper.load()
 
         late_reset = os.environ.get("CONCENTRATOR_LATE_RESET", "0") == "1"
@@ -254,6 +256,7 @@ class ConcentratorCaptureSource(CaptureSource):
                         capture_source="concentrator",
                         timestamp=datetime.now(timezone.utc),
                         protocol_hint=Protocol.PAGER,
+                        if_chain=getattr(pkt, "if_chain", -1),
                     )
                     continue
 
@@ -270,6 +273,7 @@ class ConcentratorCaptureSource(CaptureSource):
                     capture_source="concentrator",
                     timestamp=datetime.now(timezone.utc),
                     protocol_hint=protocol_hint,
+                    if_chain=getattr(pkt, "if_chain", -1),
                 )
 
             await asyncio.sleep(self._poll_interval)

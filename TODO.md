@@ -606,6 +606,11 @@ Both were pushed on 28-11, after the full compare. KMX may still change them bef
       Compare with our concentrator config first (our COTX channel plan).
       Pi: COTX, restart: same channel plan as before when no explicit mapping is set; packets keep arriving on every
       channel; a deliberately invalid mapping is refused with a clear message instead of starting wrong.
+      → 29-11 built (branch state `b04c7474`): `ChannelConfig.rf_chain`, `validate_rf_mapping()` (in capture start,
+        `configure()` and `_configure_if_channels()`), `RX IF…` log lines, `if_chain` on `ConcentratorPacket` and
+        `RawCapture`. Difference: an unpinned IF8 keeps our frequency rule (upstream: always RF chain 0). No config option
+        sets `rf_chain` (none upstream either). Test `tests/test_rf_mapping.py` (10 + subtests; region presets and
+        `from_radio_config` plans map exactly as before). Pi test still to do.
 
 ### Last step (when everything above is done)
 

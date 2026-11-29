@@ -118,6 +118,9 @@ class ConcentratorPacket:
     # pager's FSK channel from the same poll) tell them apart without
     # guessing from spreading_factor/coderate being meaningless on FSK.
     modulation: str = "lora"
+    # Which IF channel heard it (0-7 multi-SF, 8 the service channel, 9 the
+    # pager FSK channel); -1 = unknown. Local provenance only (TODO 53).
+    if_chain: int = -1
 
 
 class SX1302Wrapper:
@@ -246,6 +249,7 @@ class SX1302Wrapper:
 
     def configure(self, plan: ConcentratorChannelPlan) -> None:
         """Apply board, RF, and IF channel configuration before start."""
+        plan.validate_rf_mapping()   # a bad explicit RF chain never reaches the radio
         if self._lib is None:
             self.load()
 
@@ -420,6 +424,7 @@ class SX1302Wrapper:
                     crc_ok=(pkt.status == STAT_CRC_OK),
                     timestamp_us=pkt.count_us,
                     modulation="fsk" if pkt.modulation == MOD_FSK else "lora",
+                    if_chain=int(pkt.if_chain),
                 )
             )
 
@@ -848,13 +853,26 @@ class SX1302Wrapper:
                 raise RuntimeError(f"lgw_rxrf_setconf({rf_chain}) failed")
             logger.debug("RF chain %d: %d Hz", rf_chain, freq_hz)
 
+    @staticmethod
+    def _rf_chain_for(ch, radio_0_freq: int) -> int:
+        """The channel's pinned RF chain, else ours by frequency: chain 0 up to
+        500 kHz above radio 0's centre, chain 1 beyond. For IF8 too: upstream
+        always puts an unpinned IF8 on chain 0; we keep our frequency rule so
+        a custom-frequency plan doesn't move it (TODO 53)."""
+        if ch.rf_chain is not None:
+            return ch.rf_chain
+        return 0 if ch.frequency_hz <= radio_0_freq + 500_000 else 1
+
     def _configure_if_channels(self, plan: ConcentratorChannelPlan) -> None:
+        plan.validate_rf_mapping()
         radio_0_freq = plan.radio_0_freq_hz
 
         for i, ch in enumerate(plan.multi_sf_channels[:LGW_MULTI_NB]):
             conf = LgwConfRxifS()
             conf.enable = ch.enabled
-            conf.rf_chain = 0 if ch.frequency_hz <= radio_0_freq + 500_000 else 1
+            conf.rf_chain = self._rf_chain_for(ch, radio_0_freq)
+            if ch.enabled:
+                logger.info("RX IF%d: %.4f MHz RF%d BW125", i, ch.frequency_hz / 1e6, conf.rf_chain)
             center = radio_0_freq if conf.rf_chain == 0 else plan.radio_1_freq_hz
             conf.freq_hz = ch.frequency_hz - center
 
@@ -866,9 +884,12 @@ class SX1302Wrapper:
             ch = plan.single_sf_channel
             conf = LgwConfRxifS()
             conf.enable = ch.enabled
-            conf.rf_chain = 0 if ch.frequency_hz <= radio_0_freq + 500_000 else 1
+            conf.rf_chain = self._rf_chain_for(ch, radio_0_freq)
             center = radio_0_freq if conf.rf_chain == 0 else plan.radio_1_freq_hz
             conf.freq_hz = ch.frequency_hz - center
+            if ch.enabled:
+                logger.info("RX IF8: %.4f MHz RF%d BW%d",
+                            ch.frequency_hz / 1e6, conf.rf_chain, ch.bandwidth_khz)
             conf.bandwidth = BW_KHZ_TO_HAL.get(ch.bandwidth_khz, BW_250KHZ)
             conf.datarate = ch.spreading_factor
 

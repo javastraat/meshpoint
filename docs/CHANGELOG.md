@@ -4,6 +4,13 @@
 
 #### Upstream sync
 
+- **The concentrator says what it listens on.** At startup every active
+  receive channel is logged (`RX IF8: 869.5250 MHz RF0 BW250`), and each
+  captured packet keeps the IF channel it came in on. Groundwork for pinning
+  a channel to an RF chain: an invalid pin is refused before the radio is
+  touched. No plan pins one yet, so reception is unchanged (upstream
+  `feat/164-rf-mapping` #164, not in their main yet).
+
 - **Meshtastic traceroute from the dashboard.** A Traceroute button on a
   Meshtastic node's card and in its drawer (admins only, not for our own
   node) sends a probe over our own radio on the channel and hop limit you
