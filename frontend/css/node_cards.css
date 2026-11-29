@@ -343,6 +343,9 @@
 }
 
 .nc-trace-dialog {
+    /* dashboard.css resets every margin to 0 ("* { margin: 0 }"), which undoes
+       the browser's centring of a modal <dialog>: put it back. */
+    margin: auto;
     min-width: min(320px, 90vw);
     max-width: 90vw;
     padding: 1.25rem;
