@@ -587,6 +587,11 @@ Both were pushed on 28-11, after the full compare. KMX may still change them bef
       `tests/*.test.js`: port into that shape).
       Pi: COTX, traceroute a Meshtastic node in range from its node card; the reply shows forward and return path with
       SNR; it appears in the node's history; our gateway doesn't answer traceroute replies itself.
+      → 29-11 built (branch state `8403f022`): backend as upstream minus the meshtasticd check (item 38); frontend with
+        theme classes instead of fixed colours, no button for viewers (`meshpointReadOnly`), names via
+        `NodeCards._traceOptions()`. Tests `tests/test_rf_traceroute.py` (unittest, 13 + subtests; the two bug tests fail
+        on the old code), `tests/frontend_rf_traceroute.test.js` (5), `test_meshtastic_mesh_participant` updated (empty
+        return path). Pi test still to do.
 - [ ] **53. Explicit RF chain mapping on the concentrator** (S-M, ~180 lines in 5 files, 2 commits on
       `feat/164-rf-mapping`: `d6fdc815`, `b04c7474`, upstream issue #164). Radio item: one per session, Pi test after.
       Honours explicit RF chain assignments for passive channels, validates RX mappings and keeps the IF channel the

@@ -7,6 +7,9 @@ class NodeDrawer {
         this._drawer = document.getElementById(drawerId);
         this._onSendMessage = options.onSendMessage || null;
         this._onViewOnMap = options.onViewOnMap || null;
+        this._onTraceroute = options.onTraceroute || null;
+        this._canTraceroute = options.canTraceroute || (() => false);
+        this._traceOptions = options.traceOptions || (() => ({}));
         this._currentNode = null;
         this._sections = {};
         this._metricsChart = null;
@@ -115,6 +118,7 @@ class NodeDrawer {
         body.appendChild(this._buildMetricsChartSection(n));
         body.appendChild(this._buildInfoSection(n));
         body.appendChild(this._buildSignalSection(n));
+        if ((n.protocol || 'meshtastic') === 'meshtastic') body.appendChild(this._buildTracerouteHistory(n));
         body.appendChild(this._buildRecentPackets(n));
         body.appendChild(this._buildDeviceMetrics(n));
         body.appendChild(this._buildEnvironmentMetrics(n));
@@ -145,7 +149,100 @@ class NodeDrawer {
             div.appendChild(mapBtn);
         }
 
+        if (this._onTraceroute && this._canTraceroute(n)) {
+            const traceBtn = document.createElement('button');
+            traceBtn.className = 'nd-action-btn';
+            traceBtn.textContent = 'Traceroute';
+            traceBtn.title = 'Trace the route to this node over our own radio';
+            traceBtn.addEventListener('click', () => this._onTraceroute(n));
+            div.appendChild(traceBtn);
+        }
+
         return div;
+    }
+
+    /** Collapsible list of the traceroutes this node took part in (as origin,
+     * target or a hop on the way), 10 at a time (upstream ae6e6189). Loads
+     * only when opened; each entry opens the packet detail with the route. */
+    _buildTracerouteHistory(n) {
+        const section = document.createElement('div');
+        section.className = 'nd-section';
+        const header = document.createElement('div');
+        header.className = 'nd-section__header';
+        header.innerHTML = '<span class="nd-section__title">Traceroutes</span><span class="nd-section__arrow">\u25B6</span>';
+        const content = document.createElement('div');
+        content.className = 'nd-section__content';
+        content.style.display = 'none';
+        const list = document.createElement('div');
+        list.className = 'nd-trace-list';
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'nd-action-btn';
+        more.textContent = 'Show more';
+        more.hidden = true;
+        content.append(list, more);
+        let offset = 0;
+        let busy = false;
+        const norm = id => String(id || '').replace(/^!/, '').toLowerCase();
+        const load = async () => {
+            if (busy) return;
+            busy = true;
+            more.disabled = true;
+            const notice = document.createElement('div');
+            notice.className = 'nd-section__empty';
+            notice.textContent = 'Loading…';
+            list.appendChild(notice);
+            try {
+                const res = await fetch('/api/packets/traceroutes/' + encodeURIComponent(n.node_id) + '?limit=10&offset=' + offset);
+                if (!res.ok) throw new Error('History unavailable');
+                const packets = await res.json();
+                notice.remove();
+                const opts = this._traceOptions();
+                const name = id => opts.formatNodeId?.(id) || '!' + norm(id);
+                for (const p of packets) {
+                    const reply = !!p.decoded_payload?.request_id;
+                    const from = reply ? p.destination_id : p.source_id;
+                    const to = reply ? p.source_id : p.destination_id;
+                    const role = norm(n.node_id) === norm(from) ? 'Origin'
+                        : norm(n.node_id) === norm(to) ? 'Target' : 'Transit';
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'nd-trace-item';
+                    const title = document.createElement('div');
+                    title.className = 'nd-trace-item__title';
+                    title.textContent = name(from) + ' \u2192 ' + name(to);
+                    const meta = document.createElement('div');
+                    meta.className = 'nd-trace-item__meta';
+                    meta.textContent = new Date(p.timestamp).toLocaleString() + ' \u00B7 ' + role + ' \u00B7 ' + (reply ? 'Reply' : 'Request');
+                    item.append(title, meta);
+                    item.addEventListener('click', () => new PacketDetailModal().show(p, opts));
+                    list.appendChild(item);
+                }
+                offset += packets.length;
+                if (!offset) {
+                    list.innerHTML = '<div class="nd-section__empty">No traceroutes recorded</div>';
+                }
+                more.hidden = packets.length < 10;
+            } catch (e) {
+                notice.textContent = e.message;
+                more.hidden = false;
+            } finally {
+                busy = false;
+                more.disabled = false;
+            }
+        };
+        header.addEventListener('click', () => {
+            const opening = content.style.display === 'none';
+            content.style.display = opening ? '' : 'none';
+            header.querySelector('.nd-section__arrow').textContent = opening ? '\u25BC' : '\u25B6';
+            if (opening && !offset && !busy) {
+                list.textContent = '';
+                load();
+            }
+        });
+        more.addEventListener('click', load);
+        section.append(header, content);
+        return section;
     }
 
     _buildInfoSection(n) {

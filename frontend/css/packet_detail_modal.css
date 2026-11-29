@@ -223,3 +223,54 @@
     color: var(--text-secondary);
     font-size: 0.7rem;
 }
+
+/* ---- Traceroute route (TODO 52, upstream feat/v0.8.1 #170) ----
+   Node boxes with the SNR of every hop between them; theme colours instead
+   of upstream's fixed dark-mode ones. SNR bands as upstream: >= -7 dB good,
+   >= -14 dB fair, below that poor; grey when the hop reported none. */
+.pdm-row--block {
+    display: block;
+}
+
+.pdm-trace {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 0 8px;
+}
+
+.pdm-trace__node {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0 7px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--overlay-weak);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.pdm-trace__link {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 49px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 13px;
+}
+
+.pdm-trace__arrow {
+    font-size: 20px;
+    line-height: 15px;
+}
+
+.pdm-trace__link--good { color: var(--accent-green); }
+.pdm-trace__link--fair { color: var(--accent-amber); }
+.pdm-trace__link--poor { color: var(--accent-red); }
+.pdm-trace__link--unknown { color: var(--text-muted); }

@@ -16,6 +16,17 @@ class NodeCards {
         this._container = document.getElementById(containerId);
         this._onCardClick = onCardClick;
         this._nodes = [];
+        // Traceroute (TODO 52, upstream feat/v0.8.1 #170): only when our own
+        // RF TX path can send one, never for our own node.
+        this._tracerouteEnabled = false;
+        this._localNodeId = '';
+        if (typeof fetch === 'function') {
+            fetch('/api/messages/status').then(r => (r.ok ? r.json() : null)).then(d => {
+                this._tracerouteEnabled = d?.meshtastic?.traceroute_enabled === true;
+                this._localNodeId = String(d?.meshtastic?.node_id || '').replace(/^!/, '').toLowerCase();
+                this._render();
+            }).catch(() => {});
+        }
         this._searchQuery = '';
         this._sortBy = this._loadSavedSort();
         this._filter = this._loadSavedFilter();
@@ -226,6 +237,13 @@ class NodeCards {
             });
         });
 
+        this._container.querySelectorAll('[data-traceroute]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this._runTraceroute(btn.closest('.nc-card').dataset.nodeId);
+            });
+        });
+
         this._container.querySelectorAll('.nc-card').forEach(el => {
             el.addEventListener('click', () => {
                 const nodeId = el.dataset.nodeId;
@@ -233,6 +251,135 @@ class NodeCards {
                 if (node && this._onCardClick) this._onCardClick(node);
             });
         });
+    }
+
+    /** Can the dashboard traceroute this node? Our own TX path must be up,
+     * the node a Meshtastic one with a real node id, not ourselves, and the
+     * viewer an admin (the endpoint is admin-only; viewers get no button). */
+    _canTraceroute(n) {
+        return this._tracerouteEnabled && !window.meshpointReadOnly
+            && (n.protocol || 'meshtastic') === 'meshtastic'
+            && /^!?[0-9a-f]{8}$/i.test(String(n.node_id || '')) && !this._isLocal(n);
+    }
+
+    _isLocal(n) {
+        return !!this._localNodeId
+            && String(n.node_id || '').replace(/^!/, '').toLowerCase() === this._localNodeId;
+    }
+
+    /** Pick channel and hop limit, send the probe, then poll up to 60 s for
+     * the reply heard over our own radio and open it in the packet detail. */
+    async _runTraceroute(destination) {
+        if (this._traceRunning || !this._tracerouteEnabled || window.meshpointReadOnly
+            || this._isLocal({node_id: destination})) return;
+        this._traceRunning = true;
+        const norm = v => String(v || '').replace(/^!/, '').toLowerCase();
+        const known = this._nodes.find(n => norm(n.node_id) === norm(destination));
+        const label = known?.display_name || known?.long_name || known?.short_name || '!' + norm(destination);
+        const dialog = document.createElement('dialog');
+        dialog.className = 'nc-trace-dialog';
+        const title = document.createElement('h3');
+        title.className = 'nc-trace-dialog__title';
+        title.textContent = 'Traceroute to ' + label;
+        const status = document.createElement('p');
+        status.className = 'nc-trace-dialog__status';
+        status.textContent = 'Loading channels…';
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'nd-action-btn';
+        close.textContent = 'Close';
+        close.onclick = () => dialog.close();
+        dialog.append(title, status, close);
+        document.body.appendChild(dialog);
+        dialog.showModal();
+        let started;
+        try {
+            const channelResponse = await fetch('/api/messages/channels');
+            if (!channelResponse.ok) throw new Error('Channels unavailable');
+            const channels = (await channelResponse.json()).filter(c => c.protocol === 'meshtastic');
+            if (!dialog.open) return;
+            const channel = document.createElement('select');
+            channel.className = 'nc-trace-dialog__select';
+            channel.setAttribute('aria-label', 'Channel');
+            for (const c of channels) {
+                const option = document.createElement('option');
+                option.value = c.channel;
+                option.textContent = c.name;
+                channel.appendChild(option);
+            }
+            const hops = document.createElement('select');
+            hops.className = 'nc-trace-dialog__select';
+            hops.setAttribute('aria-label', 'Hop limit');
+            for (let i = 0; i <= 7; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i + ' hops';
+                option.selected = i === 3;
+                hops.appendChild(option);
+            }
+            const send = document.createElement('button');
+            send.type = 'button';
+            send.className = 'nd-action-btn nd-action-btn--primary';
+            send.textContent = 'Start traceroute';
+            send.disabled = !channels.length;
+            dialog.insertBefore(channel, close);
+            dialog.insertBefore(hops, close);
+            dialog.insertBefore(send, close);
+            status.textContent = channels.length ? 'Choose a channel and hop limit' : 'No Meshtastic channel to send on';
+            const confirmed = await new Promise(resolve => {
+                send.onclick = () => resolve(true);
+                dialog.addEventListener('close', () => resolve(false), {once: true});
+            });
+            if (!confirmed) return;
+            send.disabled = true;
+            channel.disabled = true;
+            hops.disabled = true;
+            started = Date.now();
+            const query = new URLSearchParams({channel: channel.value, hop_limit: hops.value});
+            const tx = await fetch('/api/messages/traceroute/' + encodeURIComponent(destination) + '?' + query, {method: 'POST'});
+            const result = await tx.json();
+            if (!tx.ok || !result.success) throw new Error(result.error || result.detail || 'TX failed');
+            const requestId = parseInt(result.packet_id, 16);
+            this._localNodeId = norm(result.source_id);
+            status.textContent = 'Waiting for the reply… (' + result.packet_id + ')';
+            while (dialog.open && Date.now() - started < 60000) {
+                const rx = await fetch('/api/packets/by-source/' + encodeURIComponent(norm(destination)) + '?limit=100');
+                if (!rx.ok) throw new Error('Packet lookup failed');
+                const packets = await rx.json();
+                // Only the reply to this request, heard over our own radio (not MQTT), on the channel we asked on.
+                const match = packets.find(p => p.packet_type === 'traceroute' && p.decrypted
+                    && p.capture_source === 'concentrator' && !p.via_mqtt && p.channel_hash === result.channel_hash
+                    && norm(p.source_id) === norm(destination) && norm(p.destination_id) === norm(this._localNodeId)
+                    && Number(p.decoded_payload?.request_id) === requestId && Date.parse(p.timestamp) >= started - 5000);
+                if (match && dialog.open) {
+                    dialog.close();
+                    new PacketDetailModal().show(match, {...this._traceOptions(), elapsedMs: Date.now() - started});
+                    return;
+                }
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+            status.textContent = 'No reply within 60 s';
+        } catch (e) {
+            status.textContent = String(e.message || e);
+        } finally {
+            this._traceRunning = false;
+            if (!dialog.open) dialog.remove();
+            else dialog.addEventListener('close', () => dialog.remove(), {once: true});
+        }
+    }
+
+    /** Names for the route boxes in the packet detail and the drawer history. */
+    _traceOptions() {
+        const norm = id => String(id || '').replace(/^!/, '').toLowerCase();
+        const nodes = new Map(this._nodes.map(n => [norm(n.node_id), n]));
+        return {
+            localNodeId: this._localNodeId,
+            formatNodeId: id => {
+                const n = nodes.get(norm(id));
+                return n?.display_name || n?.long_name || n?.short_name || '!' + norm(id);
+            },
+            shortNodeId: id => nodes.get(norm(id))?.short_name || norm(id).slice(-4),
+        };
     }
 
     _applyFilter(nodes) {
@@ -298,6 +445,7 @@ class NodeCards {
             ${signal}
             ${telemetry}
             ${meta}
+            ${this._canTraceroute(n) ? '<div class="nc-card__actions"><button type="button" class="nc-chip nc-chip--action" data-traceroute title="Trace the route to this node over our own radio">Traceroute</button></div>' : ''}
         </div>`;
     }
 

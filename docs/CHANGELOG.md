@@ -4,6 +4,16 @@
 
 #### Upstream sync
 
+- **Meshtastic traceroute from the dashboard.** A Traceroute button on a
+  Meshtastic node's card and in its drawer (admins only, not for our own
+  node) sends a probe over our own radio on the channel and hop limit you
+  pick, then waits up to 60 s for the reply. The packet detail shows the
+  route there and back as node boxes with the SNR of every hop, and the
+  drawer gets a Traceroutes history (as origin, target or hop on the way).
+  Two fixes inside: the gateway no longer answers traceroute *replies*
+  addressed to it, and its own replies no longer list the requester as the
+  first hop back (upstream `feat/v0.8.1` #170, not in their main yet).
+
 - **A Viewer can only read, everywhere.** Every protected route (core and
   plugins) now refuses a Viewer anything but GET/HEAD/OPTIONS, so a write
   route that forgets `require_admin` is still admin-only. A Viewer can

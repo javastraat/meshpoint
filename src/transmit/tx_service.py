@@ -525,6 +525,51 @@ class TxService:
 
         return await self._send_built_packet(packet_bytes, packet_id, label="routing ACK")
 
+    @property
+    def traceroute_enabled(self) -> bool:
+        """Can the dashboard start a traceroute over our own RF TX path?
+        (Upstream also requires no meshtasticd TX path; we don't have one yet,
+        TODO 38.)"""
+        return self.meshtastic_enabled and self._crypto is not None
+
+    async def send_traceroute(
+        self, destination: str | int, channel: int = 0, hop_limit: int | None = None
+    ) -> SendResult:
+        """Start a traceroute (upstream 00780b41 + 2c070d63): a channel-encrypted
+        probe with want_response, so every relay on the way appends itself and
+        the target answers with the route there and back."""
+        if not self.traceroute_enabled:
+            return SendResult(success=False, protocol="meshtastic", error="Native RF traceroute unavailable")
+        try:
+            dest = self._resolve_destination(destination, Protocol.MESHTASTIC)
+        except (TypeError, ValueError):
+            return SendResult(success=False, protocol="meshtastic", error="Invalid traceroute destination")
+        if dest in RESERVED_NODE_IDS or dest == self._source_node_id or not 0 < dest <= 0xFFFFFFFF:
+            return SendResult(success=False, protocol="meshtastic", error="Invalid traceroute destination")
+        if hop_limit is None:
+            hop_limit = self._config.hop_limit
+        if type(channel) is not int or not 0 <= channel <= 7:
+            return SendResult(success=False, protocol="meshtastic", error="Invalid channel")
+        if type(hop_limit) is not int or not 0 <= hop_limit <= 7:
+            return SendResult(success=False, protocol="meshtastic", error="Invalid hop limit")
+        try:
+            channel_hash, channel_key = self._resolve_channel(channel)
+        except ValueError:
+            return SendResult(success=False, protocol="meshtastic", error="Channel unavailable; check its configuration")
+        if channel_key is None:
+            return SendResult(success=False, protocol="meshtastic", error="Channel key unavailable")
+        builder = self._get_builder()
+        if builder is None:
+            return SendResult(success=False, protocol="meshtastic", error="Builder unavailable")
+        packet_id = self._next_packet_id()
+        packet_bytes = builder.build_traceroute_request(
+            self._source_node_id, dest, packet_id,
+            channel_key=channel_key, channel_hash=channel_hash, hop_limit=hop_limit,
+        )
+        if packet_bytes is None:
+            return SendResult(success=False, protocol="meshtastic", error="Traceroute build failed")
+        return await self._send_built_packet(packet_bytes, packet_id, label="traceroute request")
+
     async def send_traceroute_reply(self, original) -> SendResult:
         """Reply to a traceroute probe addressed to this node."""
         if not self.meshtastic_enabled:
@@ -1225,9 +1270,11 @@ class TxService:
         if encoded_snr is not None:
             snr_towards.append(encoded_snr)
 
-        requester = int(original.source_id, 16)
-        route_back = [requester]
-        snr_back = [encoded_snr] if encoded_snr is not None else []
+        # The return path is filled in by the relays on the way back and by
+        # the requester when it receives the reply (upstream 37bc4f5e): putting
+        # the requester in here made it appear twice in the reported route.
+        route_back: list[int] = []
+        snr_back: list[int] = []
 
         return route_nodes, snr_towards, route_back, snr_back
 

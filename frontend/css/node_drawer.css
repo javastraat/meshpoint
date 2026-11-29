@@ -327,3 +327,37 @@
         width: 100%;
     }
 }
+
+/* ---- Traceroute history (TODO 52) ---- */
+
+.nd-trace-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 0.5rem;
+}
+
+.nd-trace-item {
+    display: block;
+    width: 100%;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+}
+
+.nd-trace-item:hover {
+    border-color: var(--accent-cyan);
+}
+
+.nd-trace-item__meta {
+    margin-top: 2px;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+}

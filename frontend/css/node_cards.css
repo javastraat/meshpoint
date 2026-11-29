@@ -322,3 +322,67 @@
 .nc-chip--good .nc-bar.active { background: #4ecdc4; }
 .nc-chip--fair .nc-bar.active { background: #ffd54f; }
 .nc-chip--poor .nc-bar.active { background: #ff5252; }
+
+/* ---- Traceroute (TODO 52, upstream feat/v0.8.1 #170) ---- */
+
+.nc-card__actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 0.3rem;
+}
+
+.nc-chip--action {
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-family: var(--font-mono);
+}
+
+.nc-chip--action:hover {
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+}
+
+.nc-trace-dialog {
+    min-width: min(320px, 90vw);
+    max-width: 90vw;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    scrollbar-color: var(--overlay-strong) transparent;
+}
+
+.nc-trace-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.nc-trace-dialog__title {
+    margin: 0 0 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.nc-trace-dialog__status {
+    margin: 0 0 0.75rem;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.nc-trace-dialog__select {
+    display: block;
+    width: 100%;
+    margin: 0 0 0.5rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+}
+
+.nc-trace-dialog .nd-action-btn {
+    display: block;
+    width: 100%;
+    margin-top: 0.5rem;
+}

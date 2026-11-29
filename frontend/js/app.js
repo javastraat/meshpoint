@@ -206,6 +206,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const nodeDrawer = new NodeDrawer('node-drawer', {
         onSendMessage: (node) => _openMessagingForNode(node),
+        // Traceroute (TODO 52): the node cards own the probe and the names.
+        canTraceroute: (node) => nodeCards._canTraceroute(node),
+        onTraceroute: (node) => nodeCards._runTraceroute(node.node_id),
+        traceOptions: () => nodeCards._traceOptions(),
         onViewOnMap: (node) => {
             if (node.latitude && node.longitude) {
                 nodeMap.centerOn(node.latitude, node.longitude);

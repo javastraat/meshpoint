@@ -28,6 +28,11 @@ class MeshtasticInboundHandler:
             return
 
         if packet.packet_type == PacketType.TRACEROUTE:
+            # A reply to our own traceroute (it carries the request id): never
+            # answer it -- that would send another reply for every reply.
+            if (packet.decoded_payload or {}).get("request_id"):
+                logger.debug("Received traceroute response from %s", packet.source_id)
+                return
             logger.info(
                 "Inbound traceroute from %s (id=%s ch=0x%02x)",
                 packet.source_id,

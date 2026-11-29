@@ -50,6 +50,8 @@ class PacketDetailModal {
         for (const layer of [
             this._buildLayer('RF', this._rfRows(packet)),
             this._buildLayer('Mesh', this._meshRows(packet, opts.formatNodeId)),
+            packet.packet_type === 'traceroute' && packet.decrypted && packet.decoded_payload
+                ? this._buildLayer('Route', this._traceRows(packet, opts)) : null,
             this._buildLayer('Payload', this._payloadRows(packet)),
             this._buildLayer('Capture', this._captureRows(packet)),
         ]) {
@@ -131,6 +133,60 @@ class PacketDetailModal {
             return type.slice(fmt.typePrefix.length);
         }
         return type;
+    }
+
+    /** A traceroute's path as node boxes with the SNR of every hop between
+     * them (TODO 52, upstream 4ab5081c + 89788d60): a reply shows Forward and
+     * the reported Return path, a request what it collected so far. SNR in
+     * the payload is in quarter dB; -128 means the hop didn't report one. */
+    _traceRows(packet, opts = {}) {
+        const p = packet.decoded_payload;
+        const id = v => (typeof v === 'number'
+            ? (v >>> 0).toString(16).padStart(8, '0')
+            : String(v).replace(/^!/, '').toLowerCase());
+        const fmt = v => (id(v) === 'ffffffff' ? 'Unknown hop' : (opts.formatNodeId?.(id(v)) || '!' + id(v)));
+        const reply = !!p.request_id;
+        const route = Array.isArray(p.route) ? p.route : [];
+        const back = Array.isArray(p.route_back) ? p.route_back : [];
+        const rows = [];
+        const render = (label, nodes, snrs, reverse) => {
+            const parts = [];
+            const box = n => `<span class="pdm-trace__node" title="${this._esc(fmt(n) + ' \u00B7 !' + id(n))}">${
+                this._esc(id(n) === 'ffffffff' ? 'Unknown' : (opts.shortNodeId?.(id(n)) || id(n).slice(-4)))}</span>`;
+            const link = v => {
+                const known = Number.isFinite(v) && v !== -128;
+                const db = known ? v / 4 : null;
+                const level = !known ? 'unknown' : db >= -7 ? 'good' : db >= -14 ? 'fair' : 'poor';
+                return `<span class="pdm-trace__link pdm-trace__link--${level}"><span>${known ? db.toFixed(1) + ' dB' : '? dB'}</span>`
+                    + `<span class="pdm-trace__arrow">${reverse ? '\u27F5' : '\u27F6'}</span></span>`;
+            };
+            const order = nodes.map((_, i) => i);
+            if (reverse) order.reverse();
+            order.forEach((i, j) => {
+                if (j) parts.push(link(snrs[reverse ? i : i - 1]));
+                parts.push(box(nodes[i]));
+            });
+            rows.push({html: `<div class="pdm-row pdm-row--block"><div class="pdm-row__key">${this._esc(label)}</div>`
+                + `<div class="pdm-trace">${parts.join('')}</div></div>`});
+        };
+        if (reply) {
+            render('Forward', [packet.destination_id, ...route, packet.source_id], p.snr_towards || [], false);
+            const snrs = [...(p.snr_back || [])];
+            // The last hop back is to us: our own radio measured that one.
+            if (opts.localNodeId && id(opts.localNodeId) === id(packet.destination_id) && !packet.via_mqtt
+                && packet.capture_source === 'concentrator' && snrs.length === back.length) {
+                const snr = packet.signal?.snr ?? packet.snr;
+                if (Number.isFinite(snr)) snrs.push(snr * 4);
+            }
+            render('Return (reported)', [packet.source_id, ...back, packet.destination_id], snrs, true);
+        } else {
+            render('Request (observed so far)', [packet.source_id, ...route], p.snr_towards || [], false);
+            rows.push({key: 'Target', val: fmt(packet.destination_id)});
+        }
+        if (opts.elapsedMs != null) {
+            rows.push({key: 'Elapsed', val: (opts.elapsedMs / 1000).toFixed(1) + ' s (includes polling)'});
+        }
+        return rows;
     }
 
     _buildLayer(label, rows) {
