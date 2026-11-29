@@ -64,7 +64,7 @@ Size = lines upstream changed (code + tests). Work on a branch `upstream-sync`.
           placeholders, migration of an old table; fail on the old code).
         → Pi 28-11 (COTX): migration logged once at 11:31, unittests 7 OK, new Meshtastic rows `4/5` (rows before the
           restart NULL), after a page reload the packet modal shows `SF11 · BW250 · CR 4/5`.
-          LocalMesh too: DB rows `4/5`, the stored advert of 11:37:31 shows `SF7 · BW62.5 · CR 4/5` in the modal.
+          LocalMesh too: DB rows `4/5`, the stored advert of 11:37:31 shows its SF, BW and CR in the modal.
 - [x] **2. `06af14ba` MQTT reception time** (S, 2 + test 46). Meshtastic MQTT packets get the time we received them
       (`rx_time`), not "now". `src/relay/mqtt_formatter.py`. Applies cleanly.
 - [x] **3. `d870125f` MQTT signal test** (S, test 80 only). Test for partial RSSI/SNR in MQTT. Applies cleanly.
@@ -106,6 +106,28 @@ Size = lines upstream changed (code + tests). Work on a branch `upstream-sync`.
       and a transmit waits until the radio is done before RX resumes. New `src/hal/sx1302_access.py`, changes in
       `sx1302_wrapper.py` and `src/transmit/tx_service.py`. We have a `_hal_lock` already: compare carefully.
       Pi: send messages while traffic comes in, no lost packets or hangs.
+      → Compared 29-11 (not built). Ours already: one RLock per wrapper around the HAL calls; `receive()` SKIPS a poll
+        when the lock is busy (never blocks the event loop; upstream's waits: keep ours); capture RAM skips while TX
+        is busy. Missing here:
+        1. Sends can overlap: `send()` returns once `lgw_send` has queued; a relay + traceroute reply + message at once
+           puts a second `lgw_send` on air during the first (fails or cuts it off). Upstream: TX lock, wait until free,
+           send, wait until done (airtime + 2 s).
+        2. "TX OK" is logged when queued, not sent; `_send_meshtastic` has its own status-polling loop (drop it).
+        3. Spectral scan runs without the lock and doesn't skip during TX: it can measure our own transmission
+           (maybe part of the COTX's -42/-54 dBm noise floor right after a restart). Upstream: locked, skipped on TX.
+        4. A restart during TX isn't noticed (upstream: `_generation` counter, the send fails).
+        5. Duty cycle: two senders can both pass the check; a failed send isn't counted although it may have aired.
+           Upstream: recheck inside the queue, always record.
+        6. An aborted HTTP request can leave a send half done without counting airtime (upstream: `asyncio.shield`).
+        7. `get_tx_status` ignores `lgw_status` errors; `get_time_on_air` runs without the lock.
+        Ours only: the pager FSK send (`emergency_pager_routes.py` -> `send_fsk_packet()`) is called directly from an
+        async route; once `send()` waits for completion it would freeze the dashboard for the FSK airtime: move it to
+        a worker thread and into the same TX queue.
+        Plan: upstream's `send_immediate` as a wrapper method on OUR `_hal_lock` (no second global lock) + a TX lock;
+        `_send_native()` in `tx_service` for all 4 send paths; spectral scan locked and skipped on TX; pager route via
+        `asyncio.to_thread`. Tests: upstream's `test_native_tx_arbitration.py` in unittest, plus `receive()` still
+        skips (not blocks) and the pager route. Pi (COTX): several messages quickly with relay on and traffic coming
+        in: all "TX completed", no `lgw_send failed`, no hangs; noise floor sane right after a restart.
 - [x] **12. `f4d19492` Own Meshtastic packets and relay identity** (S-M, 23 + test 40). The relay doesn't relay what
       it sent itself, and relayed packets carry our node ID as relay node. `src/relay/relay_manager.py`,
       `tx_service.py`. Applies cleanly. Pi: relay on, no echoes of our own packets.
@@ -277,7 +299,7 @@ Size = lines upstream changed (code + tests). Work on a branch `upstream-sync`.
     reticulum 1.1.5, reticulum-dashboard 1.0.2. Pi test 27-11 on the COTX: block with `discovery_lxmf_address`
     (dry run), nothing published with rmap off, address saved in local.yaml (after a Meshpoint restart).
   - [ ] **Recheck later:** "Contact operator" in the map popup, once a heard interface publishes an operator address.
-- [ ] **37. Their plugin repo and dashboard access controls** `622ce563`, `b91d994b`: checked 26-11. Most of it is ours
+- [x] **37. Their plugin repo and dashboard access controls** `622ce563`, `b91d994b`: checked 26-11. Most of it is ours
       already (their commit says it adapts `javastraat/meshpoint`).
   - [x] **37a. Fix: viewer marks a conversation read for everyone.** `POST /api/conversation/{node_id}/read` in
         `src/api/routes/messages.py` has no `require_admin`. It is the only write route without it. Add the dependency

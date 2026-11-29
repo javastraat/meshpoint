@@ -44,7 +44,7 @@ test('SF/BW map to the Meshtastic presets; LongMod is LMd', () => {
 test('MeshCore is MC, LocalMesh is LM, other protocols get no chip', () => {
     const L = load().ModemPresetLabel;
     assert.strictEqual(L.fromProtocolAndModem('meshcore', 8, 62.5).chip, 'MC');
-    assert.strictEqual(L.fromProtocolAndModem('localmesh', 7, 62.5).chip, 'LM');
+    assert.strictEqual(L.fromProtocolAndModem('localmesh', 9, 125).chip, 'LM');
     assert.strictEqual(L.fromProtocolAndModem('pager', 1200, 25), null);
     assert.strictEqual(L.fromProtocolAndModem('lorawan', 7, 125), null);
     assert.strictEqual(L.fromNode({ protocol: 'meshtastic', latest_spreading_factor: 11, latest_bandwidth_khz: 250 }).chip, 'LF');
